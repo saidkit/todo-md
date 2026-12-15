@@ -30,6 +30,7 @@ profile: a reader keeps it as an opaque block, and where a rule below forbids it
 | Setext heading | GFM 4.3 | Not a profile heading. A line of `=` under a heading is a decorative rule line (R2); a setext heading anywhere else is a stray line, one finding. |
 | Fenced code block | GFM 4.5 | Not allowed in a file, one finding. Fences appear only in this page's examples. |
 | Paragraph | GFM 4.8 | The text of a list item; a paragraph outside a list item is a stray line, one finding. |
+| Block quote | GFM 5.1 | The note of a heading (R14). A block quote anywhere else is a stray line, one finding. |
 | List item and nesting | GFM 5.2 | An entry is a bullet list item; a sub-item is a list item nested in it. Nesting follows the list-item indentation rules: a child begins at the column where its parent's content begins, which is two columns deeper than a `- ` marker at column 0. |
 | List | GFM 5.4 | A run of items at one indentation. |
 | Task list item (extension) | GFM 5.3 | The `[ ]` and `[x]` marker of an entry (R5). |
@@ -64,23 +65,27 @@ rule says it in words.
 
 ```ebnf
 backlog-file    = backlog-front , { blank } , { section } ;
-todo-file       = todo-front , { blank | html-comment } , { todo-section } ;
+todo-file       = todo-front , { blank | html-comment } , { todo-section } ;   (* an html-comment may also stand wherever a blank may *)
 
 (* R1, front matter and version *)
 backlog-front   = "---" , eol , { fm-line } , version-line , { fm-line | targets-block } , "---" , eol ;
 todo-front      = "---" , eol , { fm-line } , version-line , { fm-line } , "---" , eol ;
 version-line    = "format: todo-md/" , digit , { digit } , eol ;
 targets-block   = "targets:" , eol , { "  " , name , ": external" , eol } ;
-fm-line         = ? any line other than "---" and other than a version-line ? , eol ;
+fm-line         = ? any line other than "---" and other than a version-line ? , eol ;   (* "item-id: first-word" is read, R16 *)
 
 (* R2, R3, section and topics of the backlog *)
-section         = h1 , [ rule-line ] , { blank | entry | topic } ;
-topic           = h2 , { blank | entry | subtopic } ;
-subtopic        = h3 , { blank | entry } ;
+section         = h1 , [ rule-line ] , [ note ] , { blank | entry | topic } ;
+topic           = h2 , [ note ] , { blank | entry | subtopic } ;
+subtopic        = h3 , [ note ] , { blank | entry } ;
 h1              = "# " , name , eol ;
 h2              = "## " , name , eol ;
 h3              = "### " , name , eol ;
 rule-line       = ( "=" , { "=" } | "----" , { "-" } ) , eol ;
+
+(* R14, the note of a heading *)
+note            = { blank } , note-line , { note-line } ;
+note-line       = ">" , ? any characters ? , eol ;
 
 (* R4, R5, R6, R8, the entry line *)
 entry           = "- [" , state , "] " , line-text , eol , { sub-item } ;
@@ -105,17 +110,17 @@ sub-item        = indent , "- " , text , eol ;
 indent          = "  " , { "  " } ;
 
 (* R11, the todo list *)
-todo-section    = h1 , [ rule-line ] , { blank | todo-entry | todo-subsection } ;
-todo-subsection = h2 , [ rule-line ] , { blank | todo-entry } ;
+todo-section    = h1 , [ rule-line ] , [ note ] , { blank | todo-entry | todo-subsection } ;
+todo-subsection = h2 , [ rule-line ] , [ note ] , { blank | todo-entry } ;
 todo-entry      = "- [" , state , "] " , line-text , eol , { todo-child } ;
 todo-child      = indent , ( "[" , state , "] " , line-text | todo-note ) , eol ;
-todo-note       = "- " , text ;   (* any text; "in ", "adr: " and "ref: " are the recognised kinds *)
-todo-kind       = "in " | "adr: " | "ref: " ;
+todo-note       = "- " , text ;   (* any text; a todo-kind at its start makes it a typed note *)
+todo-kind       = "in " | "adr: " | "ref: " | "after: " | "wait: " | "done: " ;   (* R11, R15 *)
 html-comment    = "<!--" , ? any characters up to "-->" ? , "-->" , eol ;
 ```
 
 In `todo-child` a note is `indent , "- " , text` and a child box is `indent , "- [" ...`. A note whose text starts
-with a `todo-kind` is a typed note that a board links; any other text is a plain note. A child sits exactly two
+with a `todo-kind` is a typed note; any other text is a plain note. A child sits exactly two
 columns deeper than its parent.
 
 Each rule below gives the rule, a valid example and one or more invalid examples. A reader must read each valid example with no
@@ -272,7 +277,8 @@ Invalid (state-unknown):
 ## R6 Stamp
 Rule: `[YYYY-MM-DD]` is the day the item was raised, an org-mode inactive date without weekday, and it follows
 the state mark. A stamp of any other form, such as `[@260301]`, is one finding. An entry without a stamp is read
-and is a warning. A priority before the stamp is one finding. A stamp does not belong in a sub-item.
+and is a warning. A priority before the stamp is one finding. A stamp does not belong in a sub-item, except the one
+that opens a `done:` note (R15).
 Valid:
 ```text
 # Web
@@ -348,7 +354,8 @@ Invalid (priority-p-scale):
 
 ## R9 Sub-items
 Rule: a sub-item is a `- ` list item nested in an entry, two columns deeper, and nested further by two more
-columns per level. An entry has at most two sub-items at its first depth.
+columns per level. An entry has at most two sub-items at its first depth, its `after:`,
+`wait:` and `done:` notes (R15) not counted.
 Valid:
 ```text
 # Web
@@ -398,7 +405,8 @@ Invalid (link-target-missing):
 Rule: a todo list has the front matter of R1 with no `targets`, and shares R5, R6 and R8 with the backlog. Its
 headings are a level-1 section with an optional rule line and an optional level-2 subsection. Boxes nest by two
 columns: a child box sits exactly two columns deeper than its parent. Under a todo line any plain note is
-allowed; `in <feature>`, `adr: <id>` and `ref: <path or url>` are the recognised kinds that a board links. An HTML comment on its own line is ignored. A `#word` stays in the text.
+allowed; `in <feature>`, `adr: <id>` and `ref: <path or url>` are the kinds that a board links, and R15 adds three
+more. An HTML comment on its own line is ignored, wherever it stands. A `#word` stays in the text.
 Todo valid:
 ```text
 # lane
@@ -485,4 +493,124 @@ Invalid (author-duplicate):
 # Web
 =====
 - [ ] [2026-03-01] two authors ~@bob ~@carol @1793259681351
+```
+
+## R14 The note of a heading
+Rule: a block quote that is the first thing under a heading, after its rule line if it has one, is that heading's
+note: free text, one note a heading, in both profiles. Nothing inside it is read as an entry. Every line of a note
+starts with `>`; a line that goes on without it is one finding, and so is a block quote anywhere else. A tool that
+edits a file keeps every note and every HTML comment byte for byte, and puts a new entry after them.
+Valid:
+```text
+# Web
+=====
+> what this section is for
+## Now
+> 1. paused since 2026-03-01
+> 2. waits on @alice
+- [ ] [2026-03-01] x
+```
+Todo valid:
+```text
+# lane
+======
+## Now
+> paused; the next step is the footer
+## Next
+- [ ] [2026-03-01] the footer
+```
+Invalid (stray-line):
+```text
+# Web
+=====
+- [ ] [2026-03-01] x
+
+> a note that follows an entry
+```
+Todo invalid (stray-line):
+```text
+# lane
+======
+> a note
+that goes on without its mark
+
+- [ ] [2026-03-01] x
+```
+
+## R15 Dependency, wait and evidence notes
+Rule: three more note kinds, each with its colon, in both profiles. `after: <item id>, <item id>` names the entries
+(R16) that must be done before this one starts; text after a semicolon is free. `wait: <text>` says whose answer the
+entry waits for. `done: [YYYY-MM-DD] <text>` is the evidence that closed the entry; its stamp is the day it closed and
+may be left out. In a file that turns item ids on, an id in `after:` that no entry of the file has is a warning. A
+`done:` note on an entry that is not `[X]` is a warning; a done entry needs no `done:` note. The same words without
+the colon are a plain note. The limit of two sub-items (R9) does not count these notes.
+Todo valid:
+```text
+---
+format: todo-md/2
+item-id: first-word
+---
+# lane
+======
+- [X] [2026-03-01] PROJ-01 the header
+  - done: [2026-03-04] merged, the review accepted it
+- [ ] [2026-03-01] PROJ-02 the footer
+  - after: PROJ-01; they share one grid
+  - wait: the colour, from @alice
+  - after the review, tidy the grid
+```
+Valid:
+```text
+# Web
+=====
+- [X] [2026-03-01] an entry
+  - done: [2026-03-02] merged
+```
+Todo invalid (done-on-open):
+```text
+# lane
+======
+- [ ] [2026-03-01] still open
+  - done: [2026-03-02] merged
+```
+Todo invalid (after-unknown):
+```text
+---
+format: todo-md/2
+item-id: first-word
+---
+# lane
+======
+- [ ] [2026-03-01] PROJ-02 the footer
+  - after: PROJ-09
+```
+
+## R16 Item ids
+Rule: the front matter line `item-id: first-word` turns item ids on; without it nothing here applies. The item id of an
+entry is the first word of its text, after the stamp and the priority, when that word starts with a letter, holds
+only letters, digits and hyphens, and has a hyphen inside. Bold marks around the word, and a `:`, `.` or `,` at its end,
+are not part of the id. An entry whose first word has another form has no item id, which is allowed. The same item
+id on two entries of a file is one finding. The item id is the name people use; the id of R12 stays the one tools use.
+Todo valid:
+```text
+---
+format: todo-md/2
+item-id: first-word
+---
+# lane
+======
+- [ ] [2026-03-01] [#A] PROJ-01-23 the footer
+- [ ] [2026-03-01] **PROJ-01-24 The header.** Its logo first
+- [ ] [2026-03-01] an entry with no item id
+```
+Todo invalid (item-id-duplicate):
+```text
+---
+format: todo-md/2
+item-id: first-word
+---
+# lane
+======
+- [ ] [2026-03-01] PROJ-01 the footer
+- [ ] [2026-03-02] PROJ-01 the header
 ```

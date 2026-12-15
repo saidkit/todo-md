@@ -20,3 +20,10 @@ Added within version 2 (a valid file stays valid and keeps its meaning):
 - The author `~@name` (R13): one a line, right before the id, written by the tool that writes the line; `~@agent`
   when no person asked for the write. A missing author and `~@agent` are warnings; a malformed or second author is
   a finding.
+- The note of a heading (R14): a block quote directly under a heading, in both profiles. Before this it was a stray
+  line, so an older reader reports it.
+- Three note kinds (R15): `after:`, `wait:` and `done:`. An older reader reads them as plain notes; a `done:` note may
+  open with a stamp, which an older reader reports in a backlog. The limit of two sub-items (R9) does not count these
+  notes; an older reader counts them. A `done:` note on an open entry is now a warning.
+- Item ids (R16), turned on by `item-id: first-word` in the front matter.
+- The grammar now agrees with the text of R11: an HTML comment may stand anywhere in a todo list.
