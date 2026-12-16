@@ -40,7 +40,8 @@ optional priority, the text with its tags, and an id.
   routine, one dated child box per day (`[X]` once run), with `check:` and `ref:` notes.
 - `CHANGELOG.md`: one entry per format version.
 - `LICENSE`: Creative Commons Attribution 4.0 International (CC BY 4.0).
+- `impl/`: implementations of the format, under the MIT licence (`impl/LICENSE`).
 
 ## Implementations
 
-No implementation is listed yet.
+- Python: `impl/python/`, reads `todo-md/2`. A package to copy into a tool, with a command that checks a file.

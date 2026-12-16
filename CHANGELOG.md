@@ -27,3 +27,7 @@ Added within version 2 (a valid file stays valid and keeps its meaning):
   notes; an older reader counts them. A `done:` note on an open entry is now a warning.
 - Item ids (R16), turned on by `item-id: first-word` in the front matter.
 - The grammar now agrees with the text of R11: an HTML comment may stand anywhere in a todo list.
+
+Beside version 2, no rule changed:
+
+- The first implementation, a Python reader under `impl/python/` (MIT).
